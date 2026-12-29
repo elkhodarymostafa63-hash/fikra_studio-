@@ -1,61 +1,44 @@
-import React, { useMemo, useState } from "react";
+
+import React, { useEffect, useMemo, useState } from "react";
 import {
-  Film,
-  Clapperboard,
-  WandSparkles,
-  Mic,
-  Layers3,
-  Plus,
-  Trash2,
-  Play,
-  Pause,
-  Clock3,
-  MonitorPlay,
-  Download,
-  Settings2
+  Film, Clapperboard, WandSparkles, Mic, Layers3,
+  Plus, Trash2, Play, Pause, Clock3, MonitorPlay,
+  Download, Settings2, Save, CheckCircle2
 } from "lucide-react";
 
-const initialScenes = [
-  {
-    id: 1,
-    title: "المشهد الافتتاحي",
-    description: "سيارة تقترب من إشارة المرور في شارع مزدحم.",
-    duration: 8
-  },
-  {
-    id: 2,
-    title: "الإشارة الحمراء",
-    description: "توضيح معنى الضوء الأحمر وتوقف السيارات.",
-    duration: 10
-  },
-  {
-    id: 3,
-    title: "الإشارة الصفراء",
-    description: "شرح الاستعداد والتوقف إذا كان ذلك آمنًا.",
-    duration: 10
-  },
-  {
-    id: 4,
-    title: "الإشارة الخضراء",
-    description: "توضيح السماح بالمرور مع التأكد من خلو الطريق.",
-    duration: 10
-  }
+const defaultScenes = [
+  { id: 1, title: "المشهد الافتتاحي", description: "سيارة تقترب من إشارة المرور في شارع مزدحم.", duration: 8 },
+  { id: 2, title: "الإشارة الحمراء", description: "توضيح معنى الضوء الأحمر وتوقف السيارات.", duration: 10 },
+  { id: 3, title: "الإشارة الصفراء", description: "شرح الاستعداد والتوقف إذا كان ذلك آمنًا.", duration: 10 },
+  { id: 4, title: "الإشارة الخضراء", description: "توضيح السماح بالمرور مع التأكد من خلو الطريق.", duration: 10 }
 ];
 
+const STORAGE_KEY = "fikra-studio-project-v1";
+
+function loadProject() {
+  try {
+    const saved = localStorage.getItem(STORAGE_KEY);
+    return saved ? JSON.parse(saved) : null;
+  } catch {
+    return null;
+  }
+}
+
 export default function VideoEditor() {
+  const [savedProject] = useState(loadProject);
+
   const [projectName, setProjectName] = useState(
-    "كيف تعمل إشارات المرور؟"
+    savedProject?.projectName || "كيف تعمل إشارات المرور؟"
   );
 
-  const [style, setStyle] = useState("2D");
-  const [voice, setVoice] = useState("صوت عربي احترافي");
-  const [scenes, setScenes] = useState(initialScenes);
-  const [selectedId, setSelectedId] = useState(1);
+  const [style, setStyle] = useState(savedProject?.style || "2D");
+  const [voice, setVoice] = useState(savedProject?.voice || "صوت عربي احترافي");
+  const [scenes, setScenes] = useState(savedProject?.scenes || defaultScenes);
+  const [selectedId, setSelectedId] = useState(
+    savedProject?.selectedId || 1
+  );
   const [playing, setPlaying] = useState(false);
-
-  const selectedScene = scenes.find(
-    scene => scene.id === selectedId
-  );
+  const [saveStatus, setSaveStatus] = useState("تم تحميل المشروع");
 
   const totalDuration = useMemo(
     () => scenes.reduce(
@@ -64,6 +47,36 @@ export default function VideoEditor() {
     ),
     [scenes]
   );
+
+  const selectedScene = scenes.find(
+    scene => scene.id === selectedId
+  );
+
+  useEffect(() => {
+    setSaveStatus("جارٍ الحفظ...");
+
+    const timer = setTimeout(() => {
+      try {
+        localStorage.setItem(
+          STORAGE_KEY,
+          JSON.stringify({
+            projectName,
+            style,
+            voice,
+            scenes,
+            selectedId,
+            updatedAt: new Date().toISOString()
+          })
+        );
+
+        setSaveStatus("تم الحفظ تلقائيًا");
+      } catch {
+        setSaveStatus("تعذر الحفظ على الجهاز");
+      }
+    }, 500);
+
+    return () => clearTimeout(timer);
+  }, [projectName, style, voice, scenes, selectedId]);
 
   function updateScene(field, value) {
     setScenes(current =>
@@ -98,20 +111,43 @@ export default function VideoEditor() {
     }
   }
 
+  function exportProject() {
+    const data = {
+      projectName,
+      style,
+      voice,
+      scenes,
+      totalDuration,
+      exportedAt: new Date().toISOString()
+    };
+
+    const blob = new Blob(
+      [JSON.stringify(data, null, 2)],
+      { type: "application/json;charset=utf-8" }
+    );
+
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+
+    link.href = url;
+    link.download = "fikra-studio-project.json";
+    link.click();
+
+    URL.revokeObjectURL(url);
+  }
+
   return (
     <div className="ve-container" dir="rtl">
 
       <div className="ve-header">
         <div className="ve-heading">
           <h1>استوديو الإنتاج</h1>
-          <p>حوّل فكرتك إلى فيديو احترافي خطوة بخطوة.</p>
+          <p>مساحة صناعة الفيديوهات التعليمية والرسوم المتحركة.</p>
         </div>
 
-        <div className="ve-header-actions">
-          <span className="ve-status">
-            <span className="ve-status-dot"></span>
-            مشروع تجريبي
-          </span>
+        <div className="ve-save-status">
+          <CheckCircle2 size={16} />
+          {saveStatus}
         </div>
       </div>
 
@@ -150,10 +186,7 @@ export default function VideoEditor() {
 
           <div>
             <label>التعليق الصوتي</label>
-            <select
-              value={voice}
-              onChange={e => setVoice(e.target.value)}
-            >
+            <select value={voice} onChange={e => setVoice(e.target.value)}>
               <option>صوت عربي احترافي</option>
               <option>صوت عربي هادئ</option>
               <option>صوت عربي حماسي</option>
@@ -164,7 +197,6 @@ export default function VideoEditor() {
       </div>
 
       <div className="ve-columns">
-
         <div className="ve-left-column">
 
           <div className="ve-panel">
@@ -208,10 +240,7 @@ export default function VideoEditor() {
               ))}
             </div>
 
-            <button
-              className="ve-add-button"
-              onClick={addScene}
-            >
+            <button className="ve-add-button" onClick={addScene}>
               <Plus size={17} />
               إضافة مشهد جديد
             </button>
@@ -223,22 +252,18 @@ export default function VideoEditor() {
               <h2>إعداد المشهد</h2>
             </div>
 
-            {selectedScene ? (
+            {selectedScene && (
               <>
                 <label>عنوان المشهد</label>
                 <input
                   value={selectedScene.title}
-                  onChange={e =>
-                    updateScene("title", e.target.value)
-                  }
+                  onChange={e => updateScene("title", e.target.value)}
                 />
 
                 <label>وصف المشهد</label>
                 <textarea
                   value={selectedScene.description}
-                  onChange={e =>
-                    updateScene("description", e.target.value)
-                  }
+                  onChange={e => updateScene("description", e.target.value)}
                 />
 
                 <label>مدة المشهد بالثواني</label>
@@ -248,22 +273,15 @@ export default function VideoEditor() {
                   max="120"
                   value={selectedScene.duration}
                   onChange={e =>
-                    updateScene(
-                      "duration",
-                      Math.max(1, Number(e.target.value))
-                    )
+                    updateScene("duration", Math.max(1, Number(e.target.value)))
                   }
                 />
               </>
-            ) : (
-              <p>اختر مشهدًا لتعديل بياناته.</p>
             )}
           </div>
-
         </div>
 
         <div className="ve-right-column">
-
           <div className="ve-preview">
             <div className="ve-section-title">
               <MonitorPlay size={19} />
@@ -273,9 +291,7 @@ export default function VideoEditor() {
             <div className="ve-preview-layout">
               <div className="ve-phone">
                 <div className="ve-phone-screen">
-                  <div className="ve-preview-top">
-                    FIKRA STUDIO
-                  </div>
+                  <div className="ve-preview-top">FIKRA STUDIO</div>
 
                   <div className="ve-traffic">
                     <span className="ve-light red"></span>
@@ -284,12 +300,8 @@ export default function VideoEditor() {
                   </div>
 
                   <div className="ve-preview-text">
-                    <strong>
-                      {selectedScene?.title || "معاينة المشهد"}
-                    </strong>
-                    <p>
-                      {selectedScene?.description || ""}
-                    </p>
+                    <strong>{selectedScene?.title}</strong>
+                    <p>{selectedScene?.description}</p>
                   </div>
 
                   <div className="ve-preview-bottom">
@@ -315,7 +327,7 @@ export default function VideoEditor() {
             </div>
 
             <p className="ve-preview-note">
-              هذه معاينة تصميمية للمشهد وليست تصديرًا لفيديو نهائي.
+              معاينة تصميمية وليست فيديو MP4 نهائيًا.
             </p>
           </div>
 
@@ -334,11 +346,8 @@ export default function VideoEditor() {
                       ? "ve-timeline-item active"
                       : "ve-timeline-item"
                   }
-                  style={{
-                    flexGrow: Math.max(1, Number(scene.duration))
-                  }}
+                  style={{ flexGrow: Math.max(1, Number(scene.duration)) }}
                   onClick={() => setSelectedId(scene.id)}
-                  title={scene.title}
                 >
                   <span>{index + 1}</span>
                   <small>{scene.duration}s</small>
@@ -351,7 +360,6 @@ export default function VideoEditor() {
               <span>إجمالي المدة: {totalDuration} ثانية</span>
             </div>
           </div>
-
         </div>
       </div>
 
@@ -361,18 +369,11 @@ export default function VideoEditor() {
           <span>FIKRA STUDIO</span>
         </div>
 
-        <span>
-          {style} Animation · {voice}
-        </span>
+        <span>{style} Animation · {voice}</span>
 
-        <button
-          className="ve-export-button"
-          onClick={() =>
-            alert("تجهيز التصدير النهائي سيتاح بعد ربط محرك إنتاج الفيديو.")
-          }
-        >
+        <button className="ve-export-button" onClick={exportProject}>
           <Download size={16} />
-          تجهيز التصدير
+          تصدير ملف المشروع
         </button>
       </div>
 
