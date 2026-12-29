@@ -1,4 +1,4 @@
-
+import Projects from "./pages/Projects.jsx";
 import React, { useEffect, useMemo, useState } from "react";
 import {
   Film, Clapperboard, WandSparkles, Mic, Layers3,
