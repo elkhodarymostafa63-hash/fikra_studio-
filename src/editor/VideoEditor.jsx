@@ -1,5 +1,4 @@
-
-import React, { useState } from "react";
+import React, { useMemo, useState } from "react";
 import {
   Film,
   Clapperboard,
@@ -9,396 +8,374 @@ import {
   Plus,
   Trash2,
   Play,
-  Settings2,
-  Clock3
+  Pause,
+  Clock3,
+  MonitorPlay,
+  Download,
+  Settings2
 } from "lucide-react";
 
-export default function VideoEditor() {
-  const [title, setTitle] = useState("كيف تعمل إشارات المرور؟");
+const initialScenes = [
+  {
+    id: 1,
+    title: "المشهد الافتتاحي",
+    description: "سيارة تقترب من إشارة المرور في شارع مزدحم.",
+    duration: 8
+  },
+  {
+    id: 2,
+    title: "الإشارة الحمراء",
+    description: "توضيح معنى الضوء الأحمر وتوقف السيارات.",
+    duration: 10
+  },
+  {
+    id: 3,
+    title: "الإشارة الصفراء",
+    description: "شرح الاستعداد والتوقف إذا كان ذلك آمنًا.",
+    duration: 10
+  },
+  {
+    id: 4,
+    title: "الإشارة الخضراء",
+    description: "توضيح السماح بالمرور مع التأكد من خلو الطريق.",
+    duration: 10
+  }
+];
 
-  const [script, setScript] = useState(
-    "هل تساءلت يومًا كيف تنظم إشارات المرور حركة السيارات؟\n\nالإشارة الحمراء تعني التوقف، والصفراء تعني الاستعداد والتوقف إذا أمكن بأمان، والخضراء تعني السماح بالمرور.\n\nتوجد حساسات تراقب حركة السيارات وترسل المعلومات إلى وحدة التحكم لتنظيم الإشارات.\n\nوهكذا تساعد إشارات المرور في تنظيم الطرق وتقليل الحوادث."
+export default function VideoEditor() {
+  const [projectName, setProjectName] = useState(
+    "كيف تعمل إشارات المرور؟"
   );
 
   const [style, setStyle] = useState("2D");
   const [voice, setVoice] = useState("صوت عربي احترافي");
+  const [scenes, setScenes] = useState(initialScenes);
+  const [selectedId, setSelectedId] = useState(1);
+  const [playing, setPlaying] = useState(false);
 
-  const [scenes, setScenes] = useState([
-    {
-      id: 1,
-      title: "المقدمة",
-      description: "سيارة تقترب من إشارة مرور في شارع مزدحم",
-      duration: 8
-    },
-    {
-      id: 2,
-      title: "الإشارة الحمراء",
-      description: "تتحول الإشارة إلى اللون الأحمر وتتوقف السيارات",
-      duration: 10
-    },
-    {
-      id: 3,
-      title: "الإشارة الصفراء والخضراء",
-      description: "شرح ألوان الإشارة الثلاثة وحركة السيارات",
-      duration: 12
-    },
-    {
-      id: 4,
-      title: "حساسات الطريق",
-      description: "عرض الحساسات وهي تراقب السيارات",
-      duration: 12
-    },
-    {
-      id: 5,
-      title: "الخاتمة",
-      description: "عرض الطريق بعد تنظيم حركة المرور",
-      duration: 8
-    }
-  ]);
-
-  const [activeScene, setActiveScene] = useState(1);
-
-  const totalDuration = scenes.reduce(
-    (sum, scene) => sum + Number(scene.duration || 0),
-    0
+  const selectedScene = scenes.find(
+    scene => scene.id === selectedId
   );
 
-  function addScene() {
-    const newId = Math.max(0, ...scenes.map(s => s.id)) + 1;
+  const totalDuration = useMemo(
+    () => scenes.reduce(
+      (total, scene) => total + Number(scene.duration || 0),
+      0
+    ),
+    [scenes]
+  );
 
-    setScenes([
-      ...scenes,
-      {
-        id: newId,
-        title: "مشهد جديد",
-        description: "اكتب وصف المشهد هنا",
-        duration: 8
-      }
-    ]);
-
-    setActiveScene(newId);
-  }
-
-  function updateScene(id, field, value) {
-    setScenes(prev =>
-      prev.map(scene =>
-        scene.id === id
+  function updateScene(field, value) {
+    setScenes(current =>
+      current.map(scene =>
+        scene.id === selectedId
           ? { ...scene, [field]: value }
           : scene
       )
     );
   }
 
+  function addScene() {
+    const newScene = {
+      id: Date.now(),
+      title: `المشهد ${scenes.length + 1}`,
+      description: "اكتب وصف المشهد هنا...",
+      duration: 8
+    };
+
+    setScenes(current => [...current, newScene]);
+    setSelectedId(newScene.id);
+  }
+
   function deleteScene(id) {
+    if (scenes.length <= 1) return;
+
     const updated = scenes.filter(scene => scene.id !== id);
     setScenes(updated);
 
-    if (activeScene === id) {
-      setActiveScene(updated[0]?.id || null);
+    if (selectedId === id) {
+      setSelectedId(updated[0].id);
     }
   }
 
-  function splitScript() {
-    const paragraphs = script
-      .split(/\n+/)
-      .map(item => item.trim())
-      .filter(Boolean);
-
-    if (!paragraphs.length) return;
-
-    const newScenes = paragraphs.map((paragraph, index) => ({
-      id: index + 1,
-      title: `المشهد ${index + 1}`,
-      description: paragraph,
-      duration: 8
-    }));
-
-    setScenes(newScenes);
-    setActiveScene(1);
-  }
-
-  const selected = scenes.find(
-    scene => scene.id === activeScene
-  );
-
   return (
-    <div className="ve">
+    <div className="ve-container" dir="rtl">
 
-      <header className="ve-header">
-        <div className="ve-brand">
-          <div className="ve-logo">
-            <Clapperboard />
+      <div className="ve-header">
+        <div className="ve-heading">
+          <h1>استوديو الإنتاج</h1>
+          <p>حوّل فكرتك إلى فيديو احترافي خطوة بخطوة.</p>
+        </div>
+
+        <div className="ve-header-actions">
+          <span className="ve-status">
+            <span className="ve-status-dot"></span>
+            مشروع تجريبي
+          </span>
+        </div>
+      </div>
+
+      <div className="ve-project">
+        <div className="ve-section-title">
+          <Film size={19} />
+          <h2>بيانات المشروع</h2>
+        </div>
+
+        <label>اسم الفيديو</label>
+        <input
+          value={projectName}
+          onChange={e => setProjectName(e.target.value)}
+          placeholder="اكتب اسم الفيديو..."
+        />
+
+        <div className="ve-settings-grid">
+          <div>
+            <label>نوع الأنيميشن</label>
+            <div className="ve-choice-group">
+              <button
+                className={style === "2D" ? "ve-choice active" : "ve-choice"}
+                onClick={() => setStyle("2D")}
+              >
+                2D Animation
+              </button>
+
+              <button
+                className={style === "3D" ? "ve-choice active" : "ve-choice"}
+                onClick={() => setStyle("3D")}
+              >
+                3D Animation
+              </button>
+            </div>
           </div>
 
           <div>
-            <h2>FIKRA <span>STUDIO</span></h2>
-            <small>VIDEO PRODUCTION WORKSPACE</small>
-          </div>
-        </div>
-
-        <div className="ve-status">
-          <span className="ve-dot"></span>
-          مساحة عمل جديدة
-        </div>
-      </header>
-
-      <main className="ve-main">
-
-        <section className="ve-heading">
-          <div>
-            <span className="ve-tag">VIDEO EDITOR</span>
-            <h1>استوديو صناعة الفيديو</h1>
-            <p>
-              حوّل فكرتك إلى سيناريو ومشاهد جاهزة للإنتاج.
-            </p>
-          </div>
-
-          <div className="ve-heading-icon">
-            <Film />
-          </div>
-        </section>
-
-        <section className="ve-project">
-          <label>اسم المشروع</label>
-
-          <input
-            value={title}
-            onChange={e => setTitle(e.target.value)}
-            placeholder="اكتب اسم الفيديو"
-          />
-
-          <div className="ve-meta">
-            <span>
-              <Layers3 size={15} />
-              {scenes.length} مشاهد
-            </span>
-
-            <span>
-              <Clock3 size={15} />
-              {totalDuration} ثانية
-            </span>
-
-            <span>
-              <Film size={15} />
-              عمودي 9:16
-            </span>
-          </div>
-        </section>
-
-        <div className="ve-columns">
-
-          <section className="ve-panel">
-            <div className="ve-panel-title">
-              <div>
-                <span className="ve-number">01</span>
-                <h3>كتابة السيناريو</h3>
-              </div>
-
-              <WandSparkles size={20} />
-            </div>
-
-            <textarea
-              value={script}
-              onChange={e => setScript(e.target.value)}
-              placeholder="اكتب سيناريو الفيديو هنا..."
-              rows={10}
-            />
-
-            <button
-              className="ve-primary"
-              onClick={splitScript}
-            >
-              <WandSparkles size={17} />
-              تقسيم السيناريو إلى مشاهد
-            </button>
-          </section>
-
-          <section className="ve-panel">
-            <div className="ve-panel-title">
-              <div>
-                <span className="ve-number">02</span>
-                <h3>إعدادات الإنتاج</h3>
-              </div>
-
-              <Settings2 size={20} />
-            </div>
-
-            <label>نوع الرسوم المتحركة</label>
-
-            <div className="ve-options">
-              {["2D", "3D"].map(item => (
-                <button
-                  key={item}
-                  className={
-                    style === item
-                      ? "ve-option active"
-                      : "ve-option"
-                  }
-                  onClick={() => setStyle(item)}
-                >
-                  <Layers3 size={19} />
-                  <strong>{item}</strong>
-                  <small>
-                    {item === "2D"
-                      ? "رسوم ثنائية الأبعاد"
-                      : "رسوم ثلاثية الأبعاد"}
-                  </small>
-                </button>
-              ))}
-            </div>
-
             <label>التعليق الصوتي</label>
-
             <select
               value={voice}
               onChange={e => setVoice(e.target.value)}
             >
               <option>صوت عربي احترافي</option>
-              <option>صوت عربي رجالي عميق</option>
-              <option>صوت عربي نسائي</option>
+              <option>صوت عربي هادئ</option>
+              <option>صوت عربي حماسي</option>
               <option>بدون تعليق صوتي</option>
             </select>
-
-            <div className="ve-note">
-              إعدادات الإنتاج محفوظة داخل المحرر.
-              التوليد الصوتي والمرئي الفعلي يحتاج ربط خدمات خارجية.
-            </div>
-          </section>
-
+          </div>
         </div>
+      </div>
 
-        <section className="ve-panel ve-scenes">
+      <div className="ve-columns">
 
-          <div className="ve-panel-title">
-            <div>
-              <span className="ve-number">03</span>
-              <h3>مخطط المشاهد</h3>
+        <div className="ve-left-column">
+
+          <div className="ve-panel">
+            <div className="ve-section-title">
+              <Clapperboard size={19} />
+              <h2>قائمة المشاهد</h2>
+              <span className="ve-count">{scenes.length}</span>
+            </div>
+
+            <div className="ve-scenes">
+              {scenes.map((scene, index) => (
+                <div
+                  key={scene.id}
+                  className={
+                    selectedId === scene.id
+                      ? "ve-scene selected"
+                      : "ve-scene"
+                  }
+                  onClick={() => setSelectedId(scene.id)}
+                >
+                  <div className="ve-scene-number">
+                    {String(index + 1).padStart(2, "0")}
+                  </div>
+
+                  <div className="ve-scene-info">
+                    <strong>{scene.title}</strong>
+                    <small>{scene.duration} ثوانٍ</small>
+                  </div>
+
+                  <button
+                    className="ve-icon-button ve-delete"
+                    onClick={e => {
+                      e.stopPropagation();
+                      deleteScene(scene.id);
+                    }}
+                    title="حذف المشهد"
+                  >
+                    <Trash2 size={16} />
+                  </button>
+                </div>
+              ))}
             </div>
 
             <button
-              className="ve-add"
+              className="ve-add-button"
               onClick={addScene}
             >
               <Plus size={17} />
-              إضافة مشهد
+              إضافة مشهد جديد
             </button>
           </div>
 
-          <div className="ve-scene-list">
-            {scenes.map((scene, index) => (
-              <button
-                key={scene.id}
-                className={
-                  activeScene === scene.id
-                    ? "ve-scene active"
-                    : "ve-scene"
-                }
-                onClick={() => setActiveScene(scene.id)}
-              >
-                <div className="ve-scene-index">
-                  {String(index + 1).padStart(2, "0")}
-                </div>
-
-                <div className="ve-scene-info">
-                  <strong>{scene.title}</strong>
-                  <small>{scene.description}</small>
-                </div>
-
-                <span className="ve-scene-time">
-                  {scene.duration}s
-                </span>
-              </button>
-            ))}
-          </div>
-
-          {selected && (
-            <div className="ve-edit-scene">
-              <h4>تعديل المشهد المحدد</h4>
-
-              <label>عنوان المشهد</label>
-
-              <input
-                value={selected.title}
-                onChange={e =>
-                  updateScene(
-                    selected.id,
-                    "title",
-                    e.target.value
-                  )
-                }
-              />
-
-              <label>وصف المشهد</label>
-
-              <textarea
-                rows={3}
-                value={selected.description}
-                onChange={e =>
-                  updateScene(
-                    selected.id,
-                    "description",
-                    e.target.value
-                  )
-                }
-              />
-
-              <label>المدة بالثواني</label>
-
-              <input
-                type="number"
-                min="1"
-                value={selected.duration}
-                onChange={e =>
-                  updateScene(
-                    selected.id,
-                    "duration",
-                    e.target.value
-                  )
-                }
-              />
-
-              <button
-                className="ve-delete"
-                onClick={() => deleteScene(selected.id)}
-              >
-                <Trash2 size={16} />
-                حذف المشهد
-              </button>
-            </div>
-          )}
-
-        </section>
-
-        <section className="ve-preview">
-          <div className="ve-preview-screen">
-            <div className="ve-preview-symbol">
-              <Play size={30} />
+          <div className="ve-panel">
+            <div className="ve-section-title">
+              <Settings2 size={19} />
+              <h2>إعداد المشهد</h2>
             </div>
 
-            <strong>معاينة المشروع</strong>
-            <span>{title}</span>
+            {selectedScene ? (
+              <>
+                <label>عنوان المشهد</label>
+                <input
+                  value={selectedScene.title}
+                  onChange={e =>
+                    updateScene("title", e.target.value)
+                  }
+                />
 
-            <small>
-              9:16 • {style} • {totalDuration} ثانية
-            </small>
+                <label>وصف المشهد</label>
+                <textarea
+                  value={selectedScene.description}
+                  onChange={e =>
+                    updateScene("description", e.target.value)
+                  }
+                />
+
+                <label>مدة المشهد بالثواني</label>
+                <input
+                  type="number"
+                  min="1"
+                  max="120"
+                  value={selectedScene.duration}
+                  onChange={e =>
+                    updateScene(
+                      "duration",
+                      Math.max(1, Number(e.target.value))
+                    )
+                  }
+                />
+              </>
+            ) : (
+              <p>اختر مشهدًا لتعديل بياناته.</p>
+            )}
           </div>
 
-          <div className="ve-preview-footer">
-            <span>
-              <Mic size={16} />
-              {voice}
-            </span>
-
-            <span>{scenes.length} مشاهد</span>
-          </div>
-        </section>
-
-        <div className="ve-footer">
-          FIKRA STUDIO © 2026
-          <span>من الفكرة تبدأ الحكاية</span>
         </div>
 
-      </main>
+        <div className="ve-right-column">
+
+          <div className="ve-preview">
+            <div className="ve-section-title">
+              <MonitorPlay size={19} />
+              <h2>معاينة الفيديو</h2>
+            </div>
+
+            <div className="ve-preview-layout">
+              <div className="ve-phone">
+                <div className="ve-phone-screen">
+                  <div className="ve-preview-top">
+                    FIKRA STUDIO
+                  </div>
+
+                  <div className="ve-traffic">
+                    <span className="ve-light red"></span>
+                    <span className="ve-light yellow"></span>
+                    <span className="ve-light green"></span>
+                  </div>
+
+                  <div className="ve-preview-text">
+                    <strong>
+                      {selectedScene?.title || "معاينة المشهد"}
+                    </strong>
+                    <p>
+                      {selectedScene?.description || ""}
+                    </p>
+                  </div>
+
+                  <div className="ve-preview-bottom">
+                    من الفكرة تبدأ الحكاية
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div className="ve-play-controls">
+              <button
+                className="ve-play-button"
+                onClick={() => setPlaying(!playing)}
+              >
+                {playing ? <Pause size={18} /> : <Play size={18} />}
+                {playing ? "إيقاف المعاينة" : "تشغيل المعاينة"}
+              </button>
+
+              <span>
+                <Clock3 size={15} />
+                {totalDuration} ثانية
+              </span>
+            </div>
+
+            <p className="ve-preview-note">
+              هذه معاينة تصميمية للمشهد وليست تصديرًا لفيديو نهائي.
+            </p>
+          </div>
+
+          <div className="ve-panel">
+            <div className="ve-section-title">
+              <Layers3 size={19} />
+              <h2>الجدول الزمني</h2>
+            </div>
+
+            <div className="ve-timeline">
+              {scenes.map((scene, index) => (
+                <button
+                  key={scene.id}
+                  className={
+                    selectedId === scene.id
+                      ? "ve-timeline-item active"
+                      : "ve-timeline-item"
+                  }
+                  style={{
+                    flexGrow: Math.max(1, Number(scene.duration))
+                  }}
+                  onClick={() => setSelectedId(scene.id)}
+                  title={scene.title}
+                >
+                  <span>{index + 1}</span>
+                  <small>{scene.duration}s</small>
+                </button>
+              ))}
+            </div>
+
+            <div className="ve-timeline-info">
+              <span>بداية المشروع</span>
+              <span>إجمالي المدة: {totalDuration} ثانية</span>
+            </div>
+          </div>
+
+        </div>
+      </div>
+
+      <div className="ve-footer">
+        <div>
+          <WandSparkles size={16} />
+          <span>FIKRA STUDIO</span>
+        </div>
+
+        <span>
+          {style} Animation · {voice}
+        </span>
+
+        <button
+          className="ve-export-button"
+          onClick={() =>
+            alert("تجهيز التصدير النهائي سيتاح بعد ربط محرك إنتاج الفيديو.")
+          }
+        >
+          <Download size={16} />
+          تجهيز التصدير
+        </button>
+      </div>
+
     </div>
   );
 }
